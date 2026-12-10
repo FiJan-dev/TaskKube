@@ -36,10 +36,10 @@ export function validateRegister(body: Body): string | null {
     const { name, email, password } = body;
 
     if (!isNonEmptyString(name) || !isNonEmptyString(email) || !isNonEmptyString(password)) {
-        return "Todos os campos são obrigatórios.";
+        return "Todos os campos são obrigatórios";
     }
     if (!isValidEmail(email)) {
-        return "Email inválido.";
+        return "Email inválido";
     }
     return null;
 }
@@ -48,7 +48,7 @@ export function validateLogin(body: Body): string | null {
     const { email, password } = body;
 
     if (!isNonEmptyString(email) || !isNonEmptyString(password)) {
-        return "Email e senha obrigatórios.";
+        return "Email e senha obrigatórios";
     }
     return null;
 }
@@ -61,27 +61,27 @@ export function toPublicUser(user: { id: string; name: string; email: string }) 
 
 function validateTaskFields(body: Body): string | null {
     if (body.status !== undefined && !isValidStatus(body.status)) {
-        return "Status inválido.";
+        return "Status inválido";
     }
     if (body.priority !== undefined && !isValidPriority(body.priority)) {
-        return "Prioridade inválida.";
+        return "Prioridade inválida";
     }
     if (body.dueDate !== undefined && !isValidDate(body.dueDate)) {
-        return "Prazo inválido.";
+        return "Prazo inválido";
     }
     return null;
 }
 
 export function validateTaskCreate(body: Body): string | null {
     if (!isNonEmptyString(body.title) || !isNonEmptyString(body.userId)) {
-        return "Título e ID do usuário são obrigatórios.";
+        return "Título e ID do usuário são obrigatórios";
     }
     return validateTaskFields(body);
 }
 
 export function validateTaskUpdate(body: Body): string | null {
     if (body.title !== undefined && !isNonEmptyString(body.title)) {
-        return "Título inválido.";
+        return "Título inválido";
     }
     return validateTaskFields(body);
 }
