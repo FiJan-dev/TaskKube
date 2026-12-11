@@ -132,3 +132,16 @@ kubectl rollout undo deployment/frontend   # volta para a versão anterior
 kubectl delete -f k8s/   # remove a aplicação (o PVC do banco também)
 minikube stop            # para o cluster (minikube delete apaga)
 ```
+
+## Testes E2E
+
+Com a aplicação de teste acessível pelo Ingress em `http://localhost:8080`, execute na raiz do repositório
+
+```sh
+cd e2e
+npm ci
+npx playwright install chromium
+npm test
+```
+
+Para usar outro endereço, defina `E2E_BASE_URL` com a URL que atende o frontend e a API. Cada cenário cadastra uma conta exclusiva no banco de teste.
