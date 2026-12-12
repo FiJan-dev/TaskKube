@@ -10,7 +10,7 @@ on:
 jobs:
   unit:
     name: Testes unitários
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: backend
@@ -26,7 +26,7 @@ jobs:
 
   integration:
     name: Testes de integração
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: backend
@@ -58,7 +58,7 @@ jobs:
 
   e2e:
     name: Testes E2E (Minikube)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [unit, integration]            # só sobe o cluster se os outros passarem
     steps:
       - uses: actions/checkout@v4
