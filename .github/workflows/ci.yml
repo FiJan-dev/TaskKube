@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:        # permite rodar manualmente pela aba Actions
+
+jobs:
+  unit:
+    name: Testes unitários
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run test:unit
+
+  integration:
+    name: Testes de integração
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: todouser
+          POSTGRES_PASSWORD: todo123
+          POSTGRES_DB: tododb_test       # precisa terminar em _test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://todouser:todo123@localhost:5432/tododb_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate          # gera o client em backend/generated
+      - run: npm run test:integration     # faz o prisma db push e roda o vitest
+
+  e2e:
+    name: Testes E2E (Minikube)
+    runs-on: ubuntu-24.04
+    needs: [unit, integration]            # só sobe o cluster se os outros passarem
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Iniciar Minikube
+        uses: medyagh/setup-minikube@latest
+
+      - name: Habilitar Ingress NGINX
+        run: |
+          minikube addons enable ingress
+          kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=300s
+
+      - name: Build das imagens e carga no Minikube
+        run: |
+          docker build -t todo-backend:v1 ./backend
+          docker build -t todo-frontend:v1 ./frontend
+          minikube image load todo-backend:v1
+          minikube image load todo-frontend:v1
+          minikube image ls | grep todo-
+
+      - name: Aplicar manifestos
+        run: |
+          kubectl apply -f k8s/
+          for d in db backend frontend; do
+            kubectl rollout status deployment/$d --timeout=300s
+          done
+          kubectl get pods -o wide
+
+      - name: Expor o Ingress em localhost:8080
+        run: |
+          nohup kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80 > /dev/null 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8080/ > /dev/null && exit 0
+            sleep 2
+          done
+          echo "Ingress não respondeu"; exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Rodar Playwright
+        working-directory: e2e
+        env:
+          E2E_BASE_URL: http://localhost:8080
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Diagnóstico em caso de falha
+        if: failure()
+        run: |
+          kubectl get all -A
+          kubectl describe pods || true
+          kubectl logs deployment/backend --all-containers --tail=100 || true
+          kubectl logs deployment/frontend --tail=100 || true
+
+      - name: Salvar relatório do Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/test-results/

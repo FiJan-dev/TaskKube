@@ -1,10 +1,17 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
+import {
+    buildTaskCreateData,
+    buildTaskUpdateData,
+    isNotFoundError,
+    validateTaskCreate,
+    validateTaskUpdate,
+} from "../lib/validators.js";
 
 const router = Router();
 
-// GETTERS:
+// GET /api/tasks?userId=...  -> lista as tarefas do usuário
 router.get("/", async (req: Request, res: Response) => {
     try {
         const { userId } = req.query;
@@ -19,75 +26,83 @@ router.get("/", async (req: Request, res: Response) => {
         });
         return res.status(200).json(tasks);
     } catch (error) {
+        console.error("ERRO:", error);
         return res.status(500).json({ message: "Erro interno no servidor." });
     }
 });
 
-// POSTS:
-router.post("/", async (req: Request, res: Response) => {
+// GET /api/tasks/:id  -> busca uma tarefa
+router.get("/:id", async (req: Request, res: Response) => {
     try {
-        const { title, description, status, priority, dueDate, userId } = req.body;
+        const id = String(req.params.id);
 
-        if (!title || !userId) {
-            return res.status(400).json({ message: "Título e ID do usuário são obrigatórios." });
+        const task = await prisma.task.findUnique({ where: { id } });
+        if (!task) {
+            return res.status(404).json({ message: "Tarefa não encontrada." });
         }
 
-        const task = await prisma.task.create({
-            data: {
-                title,
-                description: description || "",
-                status: status || "PENDING",
-                priority: priority || "MEDIUM",
-                dueDate: dueDate ? new Date(dueDate) : new Date(),
-                userId,
-            },
-        });
-
-        return res.status(201).json(task);
-
+        return res.status(200).json(task);
     } catch (error) {
+        console.error("ERRO:", error);
         return res.status(500).json({ message: "Erro interno no servidor." });
     }
 });
 
-// PUTS:
+// POST /api/tasks  -> cria uma tarefa
+router.post("/", async (req: Request, res: Response) => {
+    try {
+        const body = req.body ?? {};
+
+        const validationError = validateTaskCreate(body);
+        if (validationError) {
+            return res.status(400).json({ message: validationError });
+        }
+
+        const task = await prisma.task.create({ data: buildTaskCreateData(body) });
+        return res.status(201).json(task);
+    } catch (error) {
+        console.error("ERRO:", error);
+        return res.status(500).json({ message: "Erro interno no servidor." });
+    }
+});
+
+// PUT /api/tasks/:id  -> edita só os campos enviados
 router.put("/:id", async (req: Request, res: Response) => {
     try {
-        const { id } = req.params;
-        const { title, description, status, priority, dueDate } = req.body;
+        const id = String(req.params.id);
+        const body = req.body ?? {};
 
-        if (!id || typeof id !== "string") {
-            return res.status(400).json({ message: "ID da tarefa inválido." });
+        const validationError = validateTaskUpdate(body);
+        if (validationError) {
+            return res.status(400).json({ message: validationError });
         }
 
         const updatedTask = await prisma.task.update({
-            where: { id: id as string },
-            data: {
-                ...(title && { title }),
-                ...(description !== undefined && { description }),
-                ...(status && { status }),
-                ...(priority && { priority }),
-                ...(dueDate && { dueDate: new Date(dueDate) }),
-            }
+            where: { id },
+            data: buildTaskUpdateData(body),
         });
         return res.status(200).json(updatedTask);
     } catch (error) {
+        if (isNotFoundError(error)) {
+            return res.status(404).json({ message: "Tarefa não encontrada." });
+        }
+        console.error("ERRO:", error);
         return res.status(500).json({ message: "Erro interno no servidor." });
     }
 });
 
-// DELETE:
+// DELETE /api/tasks/:id
 router.delete("/:id", async (req: Request, res: Response) => {
     try {
-        const { id } = req.params;
+        const id = String(req.params.id);
 
-        if (!id || typeof id !== "string") {
-            return res.status(400).json({ message: "ID da tarefa inválido." });
-        }
-
-        await prisma.task.delete({ where: { id: id as string } });
+        await prisma.task.delete({ where: { id } });
         return res.status(200).json({ message: "Tarefa deletada com sucesso." });
     } catch (error) {
+        if (isNotFoundError(error)) {
+            return res.status(404).json({ message: "Tarefa não encontrada." });
+        }
+        console.error("ERRO:", error);
         return res.status(500).json({ message: "Erro interno no servidor." });
     }
 });

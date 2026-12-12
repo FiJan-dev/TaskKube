@@ -4,8 +4,8 @@
     // File Layout
 
     "moduleResolution": "NodeNext",
-    "rootDir": ".",
-    "outDir": "./dist",
+    // "rootDir": "./src",
+    // "outDir": "./dist",
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
 
@@ -43,6 +43,5 @@
     "noUncheckedSideEffectImports": true,
     "moduleDetection": "force",
     "skipLibCheck": true,
-  },
-  "include": ["src", "generated/prisma"]
+  }
 }

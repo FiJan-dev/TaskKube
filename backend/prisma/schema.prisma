@@ -29,7 +29,7 @@ model Task {
   id          String    @id @default(uuid())
   title       String
   description String
-  status      String    @default("TODO")
+  status      String    @default("PENDING")
   priority    String    @default("MEDIUM")
   dueDate     DateTime
 
