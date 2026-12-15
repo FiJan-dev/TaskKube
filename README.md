@@ -4,6 +4,7 @@ Aplicação To-Do List em 3 camadas: **Next.js** (front-end), **Express + Prisma
 (application server) e **PostgreSQL** (banco de dados). Ela roda em containers num
 cluster Kubernetes local gerenciado pelo **Minikube**.
 
+
 ## Arquitetura
 
 ```
